@@ -84,26 +84,40 @@ function imageFor(item) {
   if (!item || typeof item !== 'object') return undefined;
 
   const candidates = [];
-  for (const source of [item.imageInfo, item.titleContentImageInfo, item.images]) {
-    if (Array.isArray(source)) candidates.push(...source);
-    else if (source && typeof source === 'object') {
-      if (source.url || source.src) candidates.push(source);
-      else candidates.push(...Object.values(source));
+  const add = (value, hint = '') => {
+    if (!value) return;
+    if (typeof value === 'string') {
+      const v = value.trim();
+      if (v) candidates.push({ url: v, type: hint });
+      return;
     }
-  }
+    if (Array.isArray(value)) {
+      for (const entry of value) add(entry, hint);
+      return;
+    }
+    if (typeof value === 'object') {
+      const url = value.url || value.src || value.imageUrl || value.image_url ||
+        value.thumbnailUrl || value.posterUrl || value.path;
+      if (typeof url === 'string' && url.trim()) {
+        candidates.push({ url: url.trim(), type: value.type || value.name || hint });
+      } else {
+        for (const [key, nested] of Object.entries(value)) add(nested, key);
+      }
+    }
+  };
 
-  const usable = candidates.filter(image => image && typeof image === 'object' &&
-    (typeof image.url === 'string' || typeof image.src === 'string'));
-  const selected = usable.find(image => /portrait|poster|vertical/i.test(String(image.type || image.name || ''))) ||
-    usable.find(image => /landscape/i.test(String(image.type || image.name || ''))) ||
-    usable[0];
+  for (const key of [
+    'imageInfo', 'titleContentImageInfo', 'images', 'poster', 'image',
+    'thumbnail', 'posterUrl', 'imageUrl', 'thumbnailUrl', 'cover',
+    'coverImage', 'portrait', 'landscape'
+  ]) add(item[key], key);
 
-  let value = selected?.url || selected?.src ||
-    item.poster?.url || item.poster?.src || item.poster ||
-    item.image?.url || item.image?.src || item.image ||
-    item.thumbnail?.url || item.thumbnail?.src || item.thumbnail;
-  if (typeof value !== 'string' || !value.trim()) return undefined;
-  value = value.trim();
+  const selected = candidates.find(x => /portrait|poster|vertical|cover/i.test(String(x.type))) ||
+    candidates.find(x => /landscape|horizontal/i.test(String(x.type))) ||
+    candidates[0];
+  if (!selected?.url) return undefined;
+
+  let value = selected.url;
   if (/^https?:\/\//i.test(value)) return value;
   if (value.startsWith('//')) return 'https:' + value;
   return 'https://isa-1.mxplay.com/' + value.replace(/^\/+/, '');
