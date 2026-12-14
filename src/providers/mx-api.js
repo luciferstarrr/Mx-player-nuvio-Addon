@@ -308,11 +308,29 @@ async function resolveMxStreams(rawId, requestedType) {
     }
     if (contentType !== 'episode') return [];
   }
-  const response = await request('/detail/video', { type: contentType, id: contentId });
-  const detail = response?.data && typeof response.data === 'object' ? response.data : response;
-  const url = pickStream(response);
+  let response = await request('/detail/video', { type: contentType, id: contentId });
+  let detail = response?.data && typeof response.data === 'object' ? response.data : response;
+  let url = pickStream(response);
+
+  // MX's public API returns statusCode 1000 for a tvshow container. The
+  // upstream client resolves firstVideo.webUrl through the SEO endpoint
+  // before requesting the actual episode stream; mirror that public flow.
+  if (!url && parsed.mxType === 'tvshow') {
+    const firstVideo = showFirstVideos.get(String(parsed.id));
+    if (firstVideo?.webUrl) {
+      const episode = await resolveSeo(firstVideo.webUrl);
+      if (episode?.id && episode.type === 'episode') {
+        contentType = 'episode';
+        contentId = episode.id;
+        response = await request('/detail/video', { type: contentType, id: contentId });
+        detail = response?.data && typeof response.data === 'object' ? response.data : response;
+        url = pickStream(response);
+      }
+    }
+  }
+
   if (!url) {
-    console.error('MX Player detail returned no supported non-DRM HLS/DASH stream; statusCode:', detail?.statusCode);
+    console.error('MX Player detail returned no supported non-DRM HLS/DASH stream; type:', contentType, 'id:', contentId, 'statusCode:', detail?.statusCode);
     return [];
   }
 
