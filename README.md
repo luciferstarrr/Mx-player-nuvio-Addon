@@ -2,20 +2,21 @@
 
 Independent Stremio-compatible addon for Nuvio. Not affiliated with MX Player or Amazon.
 
-## Current implementation
+## Implemented
 
-- Node.js server using `stremio-addon-sdk`
-- Movie and series search catalogues backed by the MX Player public web API
-- MX Player content IDs are namespaced as `mxp:movie:<id>` and `mxp:tvshow:<id>`
-- Direct HLS/DASH URL extraction for non-DRM items returned by the public detail endpoint
-- Series currently resolves the API-provided first episode only; season/episode browsing is not implemented yet
-- No login, DRM bypass, private Muft token, or media proxy
+- Movie and series search via MX Player's public web API search endpoint.
+- MX Player movie IDs are namespaced as `mxp:movie:<id>`.
+- Series cards retain the MX Player show ID; the addon reads the show's public page state to discover seasons.
+- Series metadata handler enumerates episodes from each discovered season, following the API's next-page token.
+- Episode and movie stream handler returns direct HLS/DASH URLs exposed by the content detail endpoint.
+- DRM-protected items are not returned.
+- Uses a single generated anonymous request ID per server process.
 
-## Important limitations
+## Limitations
 
-The MX Player web API is undocumented and unofficial; it can change or rate-limit requests. A successful API response does not guarantee every item is playable in Nuvio. DRM-protected entries are intentionally not returned. Audio and subtitle track selection depends on what the media playlist exposes and what Nuvio's player supports.
+This uses undocumented, unofficial MX Player web endpoints and page state; the service can change, rate-limit, or block requests. Series season discovery depends on a public MX Player show page being available from search results. The integration does not bypass login, DRM, or other access restrictions. Audio/subtitle track availability is determined by the source playlist and Nuvio's player.
 
-The catalogue requires a search query. Empty catalogue requests return no items rather than inventing content.
+A catalogue search query is required; empty searches return an empty list. This repository has not yet been deployed to Render or verified in Nuvio playback.
 
 ## Run
 
@@ -25,7 +26,3 @@ npm start
 ```
 
 Manifest: `http://localhost:7000/manifest.json`
-
-## Deploy
-
-The included `render.yaml` is a starting point for Render. Deployment has not been performed from this repository yet.
