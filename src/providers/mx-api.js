@@ -10,6 +10,7 @@ const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
 const LANGUAGES = process.env.MXPLAYER_CONTENT_LANGUAGES || 'hi,en,mr,pa,bn,ml,kn,gu,te,ta';
 const USER_ID = randomUUID();
 const TIMEOUT_MS = 15000;
+const showPages = new Map();
 
 function params(extra = {}) {
   return new URLSearchParams({
@@ -54,11 +55,9 @@ function normalizeItem(item) {
 
   // MX Player's tvshow container is not playable via /detail/video.
   // Link the series card to its API-provided first playable episode instead.
-  const playableId = item.type === 'tvshow' ? item.firstVideo?.id : item.id;
-  if (!playableId) return null;
-
+  if (item.type === 'tvshow' && item.webUrl) showPages.set(String(item.id), item.webUrl);
   const meta = {
-    id: item.type === 'tvshow' ? `mxp:episode:${playableId}` : `mxp:movie:${playableId}`,
+    id: item.type === 'tvshow' ? `mxp:tvshow:${item.id}` : `mxp:movie:${item.id}`,
     type: item.type === 'tvshow' ? 'series' : 'movie',
     name: String(item.title || item.name || 'Untitled')
   };
@@ -91,7 +90,7 @@ async function searchCatalog(query, type, skip = 0) {
 }
 
 function unpackId(raw) {
-  const match = /^mxp:(movie|episode):([a-f0-9-]+)$/i.exec(String(raw || ''));
+  const match = /^mxp:(movie|tvshow|episode):([a-f0-9-]+)$/i.exec(String(raw || ''));
   return match ? { mxType: match[1], id: match[2] } : null;
 }
 
@@ -133,7 +132,16 @@ async function resolveMxStreams(rawId, requestedType) {
   const parsed = unpackId(rawId);
   if (!parsed) return [];
   if (parsed.mxType === 'movie' && requestedType !== 'movie') return [];
-  if (parsed.mxType === 'episode' && requestedType !== 'series') return [];
+  if (['tvshow', 'episode'].includes(parsed.mxType) && requestedType !== 'series') return [];
+  if (parsed.mxType === 'tvshow') {
+    const page = showPages.get(parsed.id);
+    if (!page) return [];
+    const state = await getShowState(page);
+    const first = findFirstEpisode(state);
+    if (!first?.id) return [];
+    parsed.mxType = 'episode';
+    parsed.id = String(first.id);
+  }
 
   const detail = await request('/detail/video', {
     type: parsed.mxType,
@@ -152,4 +160,91 @@ async function resolveMxStreams(rawId, requestedType) {
   }];
 }
 
-module.exports = { searchCatalog, resolveMxStreams };
+
+async function getShowState(webUrl) {
+  let url;
+  try {
+    url = new URL(webUrl, 'https://www.mxplayer.in');
+    if (url.hostname !== 'www.mxplayer.in' && url.hostname !== 'mxplayer.in') return null;
+  } catch { return null; }
+  const response = await fetch(url, {
+    headers: { 'user-agent': USER_AGENT, referer: 'https://www.mxplayer.in/' },
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  if (!response.ok) throw new Error(`MX Player show page HTTP ${response.status}`);
+  const html = await response.text();
+  const match = html.match(/__mxs__\s*=\s*(\{[\s\S]*?\})\s*;/);
+  if (!match) return null;
+  try { return JSON.parse(match[1]); } catch { return null; }
+}
+
+function getShowEntity(state) {
+  const entities = state?.entities || {};
+  return Object.values(entities).find(entity => entity?.type === 'tvshow') || null;
+}
+
+function findFirstEpisode(state) {
+  const show = getShowEntity(state);
+  for (const tab of (show?.tabs || [])) {
+    if (tab?.type !== 'tvshowepisodes') continue;
+    for (const container of (tab?.containers || [])) {
+      if (container?.type === 'season' && container.id) {
+        return { id: container.id, type: 'season' };
+      }
+      if (container?.type === 'episode' && container.id) return container;
+    }
+  }
+  return null;
+}
+
+async function getSeriesMeta(rawId) {
+  const parsed = unpackId(rawId);
+  if (!parsed || parsed.mxType !== 'tvshow') return null;
+  const page = showPages.get(parsed.id);
+  if (!page) return null;
+  const state = await getShowState(page);
+  const show = getShowEntity(state);
+  if (!show) return null;
+
+  const videos = [];
+  const tabs = show.tabs || [];
+  const episodeTab = tabs.find(tab => tab?.type === 'tvshowepisodes');
+  const seasons = (episodeTab?.containers || []).filter(item => item?.type === 'season' && item.id);
+  for (let index = 0; index < seasons.length; index++) {
+    const season = seasons[index];
+    let next = '';
+    for (let pageNo = 0; pageNo < 30; pageNo++) {
+      const extra = { type: 'season', id: season.id, sortOrder: '0' };
+      if (next) {
+        for (const [key, value] of new URLSearchParams(next)) extra[key] = value;
+      }
+      const response = await request('/detail/tab/tvshowepisodes', extra);
+      const payload = response?.data ?? response;
+      const items = Array.isArray(payload) ? payload : (payload?.items || []);
+      for (const item of items) {
+        if (!item?.id) continue;
+        videos.push({
+          id: `mxp:episode:${item.id}`,
+          title: String(item.title || `Episode ${item.episodeNo || videos.length + 1}`),
+          season: Number(season.sequence || season.season_number || season.seasonNo || index + 1),
+          episode: Number(item.episodeNo || item.episode_number || videos.length + 1),
+          overview: item.description || undefined,
+          thumbnail: imageFor(item)
+        });
+      }
+      next = payload?.next || '';
+      if (!next || !items.length) break;
+    }
+  }
+  return {
+    meta: {
+      id: rawId,
+      type: 'series',
+      name: String(show.title || show.name || 'MX Player Series'),
+      poster: imageFor(show),
+      videos
+    }
+  };
+}
+
+module.exports = { searchCatalog, resolveMxStreams, getSeriesMeta };
