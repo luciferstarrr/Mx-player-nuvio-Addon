@@ -15,10 +15,38 @@ const showMetas = new Map();
 const showFirstVideos = new Map();
 const INDIAN_LANGUAGES = new Set(['hindi','tamil','telugu','kannada','malayalam','bengali','marathi','punjabi','gujarati','odia','assamese']);
 
+function languageValues(value, out = []) {
+  if (value == null) return out;
+  if (Array.isArray(value)) {
+    for (const item of value) languageValues(item, out);
+    return out;
+  }
+  if (typeof value === 'object') {
+    for (const key of ['name', 'language', 'languageName', 'code', 'title', 'value']) {
+      if (value[key] != null && typeof value[key] !== 'object') out.push(String(value[key]));
+    }
+    return out;
+  }
+  out.push(String(value));
+  return out;
+}
+
 function belongsToRegion(item, region) {
   if (!region || region === 'all') return true;
-  const langs = (Array.isArray(item?.languages) ? item.languages : []).map(value => String(value?.name || value).toLowerCase().trim());
-  const indian = langs.some(language => INDIAN_LANGUAGES.has(language));
+  const raw = [
+    item?.languages, item?.language, item?.languageName,
+    item?.language_pack, item?.languagePack, item?.contentLanguage
+  ];
+  const langs = raw.flatMap(value => languageValues(value))
+    .map(value => value.toLowerCase().trim());
+  const indian = langs.some(language => {
+    const normalized = language.replace(/[_-]/g, ' ');
+    return INDIAN_LANGUAGES.has(normalized) ||
+      /^(hi|ta|te|kn|ml|bn|mr|pa|gu|or|as)(\\b|[-_])/.test(language);
+  });
+  // MX's anonymous homepage omits language metadata for some India-first
+  // cards. Keep those in the Indian feed instead of silently dropping them.
+  if (!langs.length) return region === 'indian';
   return region === 'indian' ? indian : !indian;
 }
 
@@ -177,24 +205,36 @@ function toCdnUrl(value) {
   }
 }
 
-function pickStream(detail) {
-  if (!detail || detail.statusCode === 1000) return null;
-  const stream = detail.stream || {};
-  if (stream.drmProtect === true) return null;
+function firstUrl(value) {
+  if (typeof value === 'string') return value;
+  if (!value || typeof value !== 'object') return null;
+  for (const key of ['high', 'base', 'main', 'medium', 'low', 'url', 'src', 'master']) {
+    if (typeof value[key] === 'string' && value[key]) return value[key];
+  }
+  return null;
+}
 
-  const hls = stream.hls || {};
-  const dash = stream.dash || {};
-  const third = stream.thirdParty || {};
-  const alt = stream.altBalaji || {};
-  const mx = stream.mxplay || {};
+function pickStream(response) {
+  const detail = response?.data && typeof response.data === 'object' ? response.data : response;
+  if (!detail || Number(detail.statusCode) === 1000) return null;
+  const stream = detail.stream || detail.video?.stream || detail.playback || {};
+  if (stream.drmProtect === true || stream.drm_protect === true) return null;
+
+  const hls = stream.hls || stream.HLS || stream.m3u8;
+  const dash = stream.dash || stream.DASH || stream.mpd;
+  const third = stream.thirdParty || stream.third_party || {};
+  const alt = stream.altBalaji || stream.alt_balaji || {};
+  const mx = stream.mxplay || stream.mxPlayer || {};
 
   const hlsUrl = toCdnUrl(
-    hls.high || hls.base || hls.main || hls.url ||
-    third.hlsUrl || alt.hlsUrl || mx.hls?.high
+    firstUrl(hls) || firstUrl(stream.hlsUrl) || firstUrl(stream.hls_url) ||
+    firstUrl(third.hlsUrl || third.hls_url) || firstUrl(alt.hlsUrl) ||
+    firstUrl(mx.hls)
   );
   const dashUrl = toCdnUrl(
-    dash.high || dash.base || dash.main || dash.url ||
-    third.dashUrl || alt.dashUrl || mx.dash?.high
+    firstUrl(dash) || firstUrl(stream.dashUrl) || firstUrl(stream.dash_url) ||
+    firstUrl(third.dashUrl || third.dash_url) || firstUrl(alt.dashUrl) ||
+    firstUrl(mx.dash)
   );
   return hlsUrl || dashUrl;
 }
@@ -238,12 +278,18 @@ async function resolveMxStreams(rawId, requestedType) {
     }
     if (contentType !== 'episode') return [];
   }
-  const detail = await request('/detail/video', { type: contentType, id: contentId });
-  const url = pickStream(detail);
-  if (!url) return [];
+  const response = await request('/detail/video', { type: contentType, id: contentId });
+  const detail = response?.data && typeof response.data === 'object' ? response.data : response;
+  const url = pickStream(response);
+  if (!url) {
+    console.error('MX Player detail returned no supported non-DRM HLS/DASH stream; statusCode:', detail?.statusCode);
+    return [];
+  }
 
-  const title = detail.title || 'MX Player';
-  const language = Array.isArray(detail.languages) ? detail.languages.join(', ') : '';
+  const title = detail.title || detail.display_title || 'MX Player';
+  const language = Array.isArray(detail.languages)
+    ? detail.languages.map(value => String(value?.name || value)).join(', ')
+    : String(detail.language || '');
   return [{
     name: 'MX Player',
     title: [title, language].filter(Boolean).join(' • '),
