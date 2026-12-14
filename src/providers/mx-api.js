@@ -52,11 +52,15 @@ async function request(path, extra = {}, method = 'GET', body) {
 }
 
 function imageFor(item) {
-  const images = Array.isArray(item?.imageInfo) ? item.imageInfo : [];
-  const image = images.find(x => x?.type === 'portrait') ||
-    images.find(x => x?.type === 'landscape') || images[0];
-  if (!image?.url) return undefined;
-  return image.url.startsWith('http') ? image.url : `https://isa-1.mxplay.com/${image.url.replace(/^\/+/, '')}`;
+  const raw = item?.imageInfo;
+  const images = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? Object.values(raw) : [];
+  const image = images.find(x => x?.type === 'portrait' && (x.url || x.src)) ||
+    images.find(x => x?.type === 'landscape' && (x.url || x.src)) ||
+    images.find(x => x?.url || x?.src) || null;
+  const value = image?.url || image?.src || item?.poster || item?.image;
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://isa-1.mxplay.com/${value.replace(/^\/+/, '')}`;
 }
 
 function normalizeItem(item) {
@@ -199,9 +203,9 @@ async function getShowState(webUrl) {
     headers: { 'user-agent': USER_AGENT, referer: 'https://www.mxplayer.in/' },
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
-  if (!response.ok) throw new Error(`MX Player show page HTTP ${response.status}`);
+  if (!response.ok) throw new Error(\`MX Player show page HTTP \${response.status}\`);
   const html = await response.text();
-  const marker = html.match(/__mxs__\\s*=\\s*/);
+  const marker = html.match(/__mxs__\s*=\s*/);
   if (!marker) return null;
   const start = marker.index + marker[0].length;
   const open = html.indexOf('{', start);
@@ -211,7 +215,7 @@ async function getShowState(webUrl) {
     const ch = html[i];
     if (inString) {
       if (escaped) escaped = false;
-      else if (ch === '\\\\') escaped = true;
+      else if (ch === '\\') escaped = true;
       else if (ch === '"') inString = false;
       continue;
     }
