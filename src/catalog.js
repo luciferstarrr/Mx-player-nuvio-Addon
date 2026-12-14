@@ -1,6 +1,6 @@
 'use strict';
 
-const { searchCatalog, getHomeCatalog } = require('./providers/mx-api');
+const { searchCatalog, getHomeCatalog, getBrowseCatalog } = require('./providers/mx-api');
 
 const CATALOGS = {
   'mxplayer-indian-movies': { type: 'movie', region: 'indian' },
@@ -17,7 +17,7 @@ async function getCatalog(args) {
   try {
     const metas = query
       ? await searchCatalog(query, config.type, skip, config.region)
-      : await getHomeCatalog(config.type, skip, config.region);
+      : await getBrowseCatalog(config.type, skip, config.region);
     return { metas };
   } catch (error) {
     console.error('MX Player catalogue lookup failed:', error.message);
