@@ -52,15 +52,29 @@ async function request(path, extra = {}, method = 'GET', body) {
 }
 
 function imageFor(item) {
-  const sources = [item?.imageInfo, item?.titleContentImageInfo, item?.images];
-  const images = sources.flatMap(raw => Array.isArray(raw) ? raw :
-    raw && typeof raw === 'object' ? Object.values(raw) : []);
-  const image = images.find(x => x?.type === 'portrait' && (x.url || x.src)) ||
-    images.find(x => x?.type === 'landscape' && (x.url || x.src)) ||
-    images.find(x => x?.url || x?.src) || null;
-  let value = image?.url || image?.src || item?.poster || item?.image || item?.thumbnail;
-  if (value && typeof value === 'object') value = value.url || value.src;
+  if (!item || typeof item !== 'object') return undefined;
+
+  const candidates = [];
+  for (const source of [item.imageInfo, item.titleContentImageInfo, item.images]) {
+    if (Array.isArray(source)) candidates.push(...source);
+    else if (source && typeof source === 'object') {
+      if (source.url || source.src) candidates.push(source);
+      else candidates.push(...Object.values(source));
+    }
+  }
+
+  const usable = candidates.filter(image => image && typeof image === 'object' &&
+    (typeof image.url === 'string' || typeof image.src === 'string'));
+  const selected = usable.find(image => /portrait|poster|vertical/i.test(String(image.type || image.name || ''))) ||
+    usable.find(image => /landscape/i.test(String(image.type || image.name || ''))) ||
+    usable[0];
+
+  let value = selected?.url || selected?.src ||
+    item.poster?.url || item.poster?.src || item.poster ||
+    item.image?.url || item.image?.src || item.image ||
+    item.thumbnail?.url || item.thumbnail?.src || item.thumbnail;
   if (typeof value !== 'string' || !value.trim()) return undefined;
+  value = value.trim();
   if (/^https?:\/\//i.test(value)) return value;
   if (value.startsWith('//')) return 'https:' + value;
   return 'https://isa-1.mxplay.com/' + value.replace(/^\/+/, '');
@@ -109,25 +123,37 @@ async function searchCatalog(query, type, skip = 0, region = 'all') {
 
 async function getHomeCatalog(type, skip = 0, region = 'all') {
   const tabId = process.env.MXPLAYER_HOME_TAB_ID || '87c3ddc974dcf12294e9412bec44b097';
-  const seen = new Set();
+  const seenItems = new Set();
+  const seenCursors = new Set();
   const results = [];
   let next = '';
-  for (let pageNo = 0; pageNo < 12; pageNo++) {
-    const extra = { pageSize: pageNo === 0 ? '2' : '4' };
-    if (next) for (const [key, value] of new URLSearchParams(next)) extra[key] = value;
+  let pageSize = 2;
+
+  // MX Player's web client starts with two sections, then requests four
+  // sections per continuation page. Keep paging until this catalogue's
+  // requested window is filled, rather than stopping after a small sample.
+  for (let pageNo = 0; pageNo < 80; pageNo++) {
+    const extra = { pageSize: String(pageSize) };
+    if (next) {
+      for (const [key, value] of new URLSearchParams(next)) extra[key] = value;
+    }
     const response = await request(`/home/tab/${encodeURIComponent(tabId)}`, extra);
     const data = response?.data ?? response;
     const sections = Array.isArray(data?.sections) ? data.sections : [];
+
     for (const section of sections) {
       for (const item of (section?.items || [])) {
         const meta = normalizeItem(item);
-        if (!meta || meta.type !== type || !belongsToRegion(item, region) || seen.has(meta.id)) continue;
-        seen.add(meta.id);
+        if (!meta || meta.type !== type || !belongsToRegion(item, region) || seenItems.has(meta.id)) continue;
+        seenItems.add(meta.id);
         results.push(meta);
       }
     }
-    next = data?.next || '';
-    if (!next) break;
+
+    next = typeof data?.next === 'string' ? data.next : '';
+    if (!next || seenCursors.has(next) || results.length >= skip + 50) break;
+    seenCursors.add(next);
+    pageSize = 4;
   }
   return results.slice(skip, skip + 50);
 }
