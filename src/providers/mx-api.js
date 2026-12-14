@@ -44,9 +44,10 @@ function belongsToRegion(item, region) {
     return INDIAN_LANGUAGES.has(normalized) ||
       /^(hi|ta|te|kn|ml|bn|mr|pa|gu|or|as)(\b|[-_])/.test(language);
   });
-  // MX's anonymous homepage omits language metadata for some India-first
-  // cards. Keep those in the Indian feed instead of silently dropping them.
-  if (!langs.length) return region === 'indian';
+  // Never guess that a card is Indian when MX omits language metadata.
+  // Unknown-language cards are excluded from both regional feeds so
+  // international titles cannot leak into the Indian catalogue.
+  if (!langs.length) return false;
   return region === 'indian' ? indian : !indian;
 }
 
