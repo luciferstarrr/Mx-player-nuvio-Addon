@@ -2,7 +2,7 @@
 
 module.exports = {
   id: 'community.mxplayer.nuvio',
-  version: '0.4.7',
+  version: '0.4.8',
   name: 'MX Player Free',
   description: 'Independent addon for MX Player public catalogue, separated into Indian and international content.',
   resources: ['catalog', 'meta', 'stream'],
