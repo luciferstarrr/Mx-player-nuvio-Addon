@@ -11,6 +11,15 @@ const LANGUAGES = process.env.MXPLAYER_CONTENT_LANGUAGES || 'hi,en,mr,pa,bn,ml,k
 const USER_ID = randomUUID();
 const TIMEOUT_MS = 15000;
 const showPages = new Map();
+const showMetas = new Map();
+const INDIAN_LANGUAGES = new Set(['hindi','tamil','telugu','kannada','malayalam','bengali','marathi','punjabi','gujarati','odia','assamese']);
+
+function belongsToRegion(item, region) {
+  if (!region || region === 'all') return true;
+  const langs = (Array.isArray(item?.languages) ? item.languages : []).map(value => String(value?.name || value).toLowerCase().trim());
+  const indian = langs.some(language => INDIAN_LANGUAGES.has(language));
+  return region === 'indian' ? indian : !indian;
+}
 
 function params(extra = {}) {
   return new URLSearchParams({
@@ -63,6 +72,7 @@ function normalizeItem(item) {
   };
   const poster = imageFor(item);
   if (poster) meta.poster = poster;
+  if (item.type === 'tvshow') showMetas.set(String(item.id), meta);
   if (item.description) meta.description = String(item.description).slice(0, 2000);
   if (item.releaseDate) meta.releaseInfo = String(item.releaseDate).slice(0, 32);
   if (Array.isArray(item.genres)) {
@@ -71,7 +81,7 @@ function normalizeItem(item) {
   return meta;
 }
 
-async function searchCatalog(query, type, skip = 0) {
+async function searchCatalog(query, type, skip = 0, region = 'all') {
   if (!query) return [];
   const payload = await request('/search/resultv2', { query }, 'POST', {});
   const sections = Array.isArray(payload?.sections) ? payload.sections :
@@ -81,7 +91,7 @@ async function searchCatalog(query, type, skip = 0) {
   for (const section of sections) {
     for (const item of (section?.items || [])) {
       const meta = normalizeItem(item);
-      if (!meta || meta.type !== type || seen.has(meta.id)) continue;
+      if (!meta || meta.type !== type || !belongsToRegion(item, region) || seen.has(meta.id)) continue;
       seen.add(meta.id);
       results.push(meta);
     }
@@ -90,20 +100,27 @@ async function searchCatalog(query, type, skip = 0) {
 }
 
 
-async function getHomeCatalog(type, skip = 0) {
+async function getHomeCatalog(type, skip = 0, region = 'all') {
   const tabId = process.env.MXPLAYER_HOME_TAB_ID || '87c3ddc974dcf12294e9412bec44b097';
-  const payload = await request(`/home/tab/${encodeURIComponent(tabId)}`, { pageSize: '50' });
-  const data = payload?.data ?? payload;
-  const sections = Array.isArray(data?.sections) ? data.sections : [];
   const seen = new Set();
   const results = [];
-  for (const section of sections) {
-    for (const item of (section?.items || [])) {
-      const meta = normalizeItem(item);
-      if (!meta || meta.type !== type || seen.has(meta.id)) continue;
-      seen.add(meta.id);
-      results.push(meta);
+  let next = '';
+  for (let pageNo = 0; pageNo < 12; pageNo++) {
+    const extra = { pageSize: pageNo === 0 ? '2' : '4' };
+    if (next) for (const [key, value] of new URLSearchParams(next)) extra[key] = value;
+    const response = await request(`/home/tab/${encodeURIComponent(tabId)}`, extra);
+    const data = response?.data ?? response;
+    const sections = Array.isArray(data?.sections) ? data.sections : [];
+    for (const section of sections) {
+      for (const item of (section?.items || [])) {
+        const meta = normalizeItem(item);
+        if (!meta || meta.type !== type || !belongsToRegion(item, region) || seen.has(meta.id)) continue;
+        seen.add(meta.id);
+        results.push(meta);
+      }
     }
+    next = data?.next || '';
+    if (!next) break;
   }
   return results.slice(skip, skip + 50);
 }
@@ -184,9 +201,27 @@ async function getShowState(webUrl) {
   });
   if (!response.ok) throw new Error(`MX Player show page HTTP ${response.status}`);
   const html = await response.text();
-  const match = html.match(/__mxs__\s*=\s*(\{[\s\S]*?\})\s*;/);
-  if (!match) return null;
-  try { return JSON.parse(match[1]); } catch { return null; }
+  const marker = html.match(/__mxs__\\s*=\\s*/);
+  if (!marker) return null;
+  const start = marker.index + marker[0].length;
+  const open = html.indexOf('{', start);
+  if (open < 0) return null;
+  let depth = 0, inString = false, escaped = false;
+  for (let i = open; i < html.length; i++) {
+    const ch = html[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) {
+      try { return JSON.parse(html.slice(open, i + 1)); } catch { return null; }
+    }
+  }
+  return null;
 }
 
 function getShowEntity(state) {
@@ -235,7 +270,8 @@ async function getSeriesMeta(rawId) {
   if (!page) return null;
   const state = await getShowState(page);
   const show = getShowEntity(state);
-  if (!show) return null;
+  const cachedMeta = showMetas.get(String(parsed.id));
+  if (!show) return cachedMeta ? { meta: { ...cachedMeta, videos: [] } } : null;
 
   const videos = [];
   const tabs = show.tabs || [];
