@@ -49,7 +49,7 @@ function normalizeItem(item) {
   if (!item || !item.id || !['movie', 'tvshow'].includes(item.type)) return null;
   const type = item.type === 'tvshow' ? 'series' : 'movie';
   const meta = {
-    id: `mxp:${item.type}:${item.id}`,
+    id: item.type === 'tvshow' && item.firstVideo?.id ? `mxp:episode:${item.firstVideo.id}` : `mxp:${item.type}:${item.id}`,
     type,
     name: String(item.title || item.name || 'Untitled')
   };
@@ -106,7 +106,7 @@ async function resolveMxStreams(rawId, requestedType) {
   const parsed = unpackId(rawId);
   if (!parsed) return [];
   if ((parsed.mxType === 'movie' && requestedType !== 'movie') ||
-      (parsed.mxType === 'tvshow' && requestedType !== 'series')) return [];
+      (['tvshow', 'episode'].includes(parsed.mxType) && requestedType !== 'series')) return [];
 
   const detailType = parsed.mxType === 'tvshow' ? 'tvshow' : parsed.mxType;
   let detail = await request('/detail/video', { type: detailType, id: parsed.id });
