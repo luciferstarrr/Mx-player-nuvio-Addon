@@ -132,6 +132,36 @@ function normalizeItem(item) {
   return meta;
 }
 
+async function getBrowseCatalog(type, skip = 0, region = 'all') {
+  const results = [];
+  const seen = new Set();
+  // MX's browse endpoint is separate from its homepage tab feed.
+  // Fetch pages independently so a short homepage section cannot cap the catalogue.
+  for (let page = 0; page < 30 && results.length < skip + 50; page++) {
+    const response = await request('/detail/browseItem', {
+      pageSize: '20',
+      isCustomized: 'true',
+      pageNum: String(page),
+      type: '2'
+    });
+    const payload = response?.data ?? response;
+    const items = Array.isArray(payload) ? payload :
+      Array.isArray(payload?.items) ? payload.items :
+      Array.isArray(payload?.data) ? payload.data : [];
+    if (!items.length) break;
+    let added = 0;
+    for (const item of items) {
+      const meta = normalizeItem(item);
+      if (!meta || meta.type !== type || !belongsToRegion(item, region) || seen.has(meta.id)) continue;
+      seen.add(meta.id);
+      results.push(meta);
+      added++;
+    }
+    if (items.length < 20 || added === 0 && page > 0) break;
+  }
+  return results.slice(skip, skip + 50);
+}
+
 async function searchCatalog(query, type, skip = 0, region = 'all') {
   if (!query) return [];
   const payload = await request('/search/resultv2', { query }, 'POST', {});
@@ -473,4 +503,4 @@ async function getSeriesMeta(rawId) {
   return { meta };
 }
 
-module.exports = { searchCatalog, getHomeCatalog, resolveMxStreams, getSeriesMeta };
+module.exports = { searchCatalog, getHomeCatalog, getBrowseCatalog, resolveMxStreams, getSeriesMeta };
