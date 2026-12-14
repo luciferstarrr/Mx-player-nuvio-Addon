@@ -189,10 +189,30 @@ function findFirstEpisode(state) {
   return null;
 }
 
+async function findShowPage(showId) {
+  const cached = showPages.get(String(showId));
+  if (cached) return cached;
+
+  // Rehydrate the page URL after a process restart by searching for the
+  // exact public show ID; never accept a different result as a match.
+  const payload = await request('/search/resultv2', { query: String(showId) }, 'POST', {});
+  const sections = Array.isArray(payload?.sections) ? payload.sections :
+    Array.isArray(payload?.data?.sections) ? payload.data.sections : [];
+  for (const section of sections) {
+    for (const item of (section?.items || [])) {
+      if (item?.type === 'tvshow' && String(item.id) === String(showId) && item.webUrl) {
+        showPages.set(String(showId), item.webUrl);
+        return item.webUrl;
+      }
+    }
+  }
+  return null;
+}
+
 async function getSeriesMeta(rawId) {
   const parsed = unpackId(rawId);
   if (!parsed || parsed.mxType !== 'tvshow') return null;
-  const page = showPages.get(parsed.id);
+  const page = await findShowPage(parsed.id);
   if (!page) return null;
   const state = await getShowState(page);
   const show = getShowEntity(state);
