@@ -203,7 +203,7 @@ async function getShowState(webUrl) {
     headers: { 'user-agent': USER_AGENT, referer: 'https://www.mxplayer.in/' },
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
-  if (!response.ok) throw new Error(\`MX Player show page HTTP \${response.status}\`);
+  if (!response.ok) throw new Error('MX Player show page HTTP ' + response.status);
   const html = await response.text();
   const marker = html.match(/__mxs__\s*=\s*/);
   if (!marker) return null;
