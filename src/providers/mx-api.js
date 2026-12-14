@@ -366,6 +366,7 @@ async function findShowPage(showId) {
     for (const item of (section?.items || [])) {
       if (item?.type === 'tvshow' && String(item.id) === String(showId) && item.webUrl) {
         showPages.set(String(showId), item.webUrl);
+        if (item.firstVideo?.id) showFirstVideos.set(String(showId), item.firstVideo);
         return item.webUrl;
       }
     }
