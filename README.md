@@ -7,16 +7,42 @@ An independent Stremio-compatible addon foundation for Nuvio.
 ## Current status
 
 - [x] Node.js server using the official `stremio-addon-sdk`
-- [x] Manifest with movie/series types and IMDb/TMDB ID prefixes
-- [x] Movie and series catalogue endpoints (currently return empty results)
-- [x] Isolated stream-provider adapter
+- [x] Movie and series catalogues with search and pagination
+- [x] Configurable JSON-feed adapter for catalogue metadata and authorized direct streams
+- [x] Stream output supports separate quality/language labels
 - [x] Render Blueprint
-- [ ] Verified public catalogue source
-- [ ] Verified authorized MX Player playback resolver
-- [ ] Audio/subtitle and quality mapping
+- [ ] Connect a verified catalogue/playback feed whose publisher authorizes third-party playback
+- [ ] Confirm audio/subtitle track behavior in Nuvio
 - [ ] End-to-end playback test in Nuvio
 
-The provider currently returns no streams intentionally. No fake URLs or copied temporary Muft tokens are used.
+## Configure a feed
+
+Set the Render environment variable `MXPLAYER_FEED_URL` to an HTTPS URL returning JSON in this shape:
+
+```json
+{
+  "items": [
+    {
+      "id": "tt1234567",
+      "type": "movie",
+      "name": "Example title",
+      "poster": "https://example.com/poster.jpg",
+      "streams": [
+        {
+          "url": "https://example.com/video/master.m3u8",
+          "quality": "1080p",
+          "language": "Hindi",
+          "title": "Hindi AAC"
+        }
+      ]
+    }
+  ]
+}
+```
+
+The feed can also be a JSON array directly. IDs must match the IDs Nuvio requests (for example IMDb IDs such as `tt1234567`). Series episodes can be represented as separate entries using the episode IDs requested by the client.
+
+Only configure sources that are publicly exposed and authorized for this use. Do not bypass DRM, login restrictions, or other access controls, and do not reuse another addon's private/temporary stream tokens.
 
 ## Run locally
 
@@ -25,12 +51,8 @@ npm install
 npm start
 ```
 
-The addon manifest will be available at `http://localhost:7000/manifest.json`.
+The addon manifest is available at `http://localhost:7000/manifest.json`. Without `MXPLAYER_FEED_URL`, the addon starts normally and returns empty catalogues/streams rather than fake results.
 
-## Deployment
+## Deploy
 
-The included `render.yaml` can be used as a starting point for a Render web service. Deploying the service does not make the catalogue or stream provider functional until their data sources are implemented.
-
-## Responsible playback
-
-Only integrate playback URLs that are publicly exposed and authorized for this use. Do not bypass DRM, login restrictions, or other access controls, and do not reuse another addon's private/temporary stream tokens.
+The included `render.yaml` is a starting point for a Render web service. Deployment alone does not provide MX Player content; a verified authorized feed is still required.
