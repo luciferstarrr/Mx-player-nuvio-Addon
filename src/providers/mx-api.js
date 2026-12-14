@@ -42,7 +42,7 @@ function belongsToRegion(item, region) {
   const indian = langs.some(language => {
     const normalized = language.replace(/[_-]/g, ' ');
     return INDIAN_LANGUAGES.has(normalized) ||
-      /^(hi|ta|te|kn|ml|bn|mr|pa|gu|or|as)(\\b|[-_])/.test(language);
+      /^(hi|ta|te|kn|ml|bn|mr|pa|gu|or|as)(\b|[-_])/.test(language);
   });
   // MX's anonymous homepage omits language metadata for some India-first
   // cards. Keep those in the Indian feed instead of silently dropping them.
