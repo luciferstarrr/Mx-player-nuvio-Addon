@@ -2,15 +2,17 @@
 
 module.exports = {
   id: 'community.mxplayer.nuvio',
-  version: '0.3.2',
+  version: '0.4.0',
   name: 'MX Player Free',
-  description: 'Independent addon searching MX Player public web catalogue and resolving non-DRM playback URLs. Not affiliated with MX Player or Amazon.',
+  description: 'Independent addon for MX Player public catalogue, separated into Indian and international content.',
   resources: ['catalog', 'meta', 'stream'],
   types: ['movie', 'series'],
   idPrefixes: ['mxp:'],
   catalogs: [
-    { type: 'movie', id: 'mxplayer-movies', name: 'MX Player Movies', extra: [{ name: 'search', isRequired: false }, { name: 'skip', isRequired: false }] },
-    { type: 'series', id: 'mxplayer-series', name: 'MX Player Series', extra: [{ name: 'search', isRequired: false }, { name: 'skip', isRequired: false }] }
+    { type: 'movie', id: 'mxplayer-indian-movies', name: 'Indian Movies', extra: [{ name: 'search', isRequired: false }, { name: 'skip', isRequired: false }] },
+    { type: 'series', id: 'mxplayer-indian-series', name: 'Indian Series', extra: [{ name: 'search', isRequired: false }, { name: 'skip', isRequired: false }] },
+    { type: 'movie', id: 'mxplayer-international-movies', name: 'International Movies', extra: [{ name: 'search', isRequired: false }, { name: 'skip', isRequired: false }] },
+    { type: 'series', id: 'mxplayer-international-series', name: 'International Series', extra: [{ name: 'search', isRequired: false }, { name: 'skip', isRequired: false }] }
   ],
   behaviorHints: { configurable: false, configurationRequired: false }
 };
