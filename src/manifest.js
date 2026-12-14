@@ -10,7 +10,7 @@ module.exports = {
   idPrefixes: ['mxp:'],
   catalogs: [
     { type: 'movie', id: 'mxplayer-movies', name: 'MX Player Movies', extra: [{ name: 'search', isRequired: false }, { name: 'skip', isRequired: false }] },
-    { type: 'series', id: 'mxplayer-series', name: 'MX Player Series', extra: [{ name: 'search' }, { name: 'skip' }] }
+    { type: 'series', id: 'mxplayer-series', name: 'MX Player Series', extra: [{ name: 'search', isRequired: false }, { name: 'skip', isRequired: false }] }
   ],
   behaviorHints: { configurable: false, configurationRequired: false }
 };
