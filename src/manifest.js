@@ -2,12 +2,12 @@
 
 module.exports = {
   id: 'community.mxplayer.nuvio',
-  version: '0.1.0',
+  version: '0.2.0',
   name: 'MX Player Free',
-  description: 'Independent Nuvio addon foundation for discovering and playing authorized MX Player free-catalog streams. Not affiliated with MX Player or Amazon.',
+  description: 'Independent addon searching MX Player public web catalogue and resolving non-DRM playback URLs. Not affiliated with MX Player or Amazon.',
   resources: ['catalog', 'stream'],
   types: ['movie', 'series'],
-  idPrefixes: ['tt', 'tmdb:'],
+  idPrefixes: ['mxp:'],
   catalogs: [
     { type: 'movie', id: 'mxplayer-movies', name: 'MX Player Movies', extra: [{ name: 'search' }, { name: 'skip' }] },
     { type: 'series', id: 'mxplayer-series', name: 'MX Player Series', extra: [{ name: 'search' }, { name: 'skip' }] }
