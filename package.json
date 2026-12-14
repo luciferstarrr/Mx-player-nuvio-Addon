@@ -1,0 +1,17 @@
+{
+  "name": "mx-player-nuvio-addon",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Stremio/Nuvio addon foundation for authorized MX Player free-catalog streams.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "stremio-addon-sdk": "^1.6.10"
+  }
+}
