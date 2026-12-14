@@ -15,10 +15,28 @@ async function getCatalog(args) {
   const query = String(args.extra?.search || '').trim();
   const skip = Math.max(0, Number.parseInt(args.extra?.skip || '0', 10) || 0);
   try {
-    const metas = query
-      ? await searchCatalog(query, config.type, skip, config.region)
-      : await getBrowseCatalog(config.type, skip, config.region);
-    return { metas };
+    if (query) {
+      return { metas: await searchCatalog(query, config.type, skip, config.region) };
+    }
+
+    // The homepage sections endpoint is the documented source used by the
+    // MX web client and exposes language + imageInfo metadata. Browse results
+    // are merged as a supplement, not trusted as the only catalogue source.
+    const [home, browse] = await Promise.all([
+      getHomeCatalog(config.type, 0, config.region),
+      getBrowseCatalog(config.type, 0, config.region).catch(error => {
+        console.error('MX Player browse supplement failed:', error.message);
+        return [];
+      })
+    ]);
+    const seen = new Set();
+    const metas = [];
+    for (const item of [...home, ...browse]) {
+      if (!item?.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      metas.push(item);
+    }
+    return { metas: metas.slice(skip, skip + 50) };
   } catch (error) {
     console.error('MX Player catalogue lookup failed:', error.message);
     return { metas: [] };
