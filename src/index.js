@@ -15,11 +15,22 @@ builder.defineCatalogHandler(async (args) => {
 builder.defineMetaHandler(async (args) => {
   if (args.type !== 'series') return { meta: null };
   try {
-    return await getSeriesMeta(args.id);
+    const result = await getSeriesMeta(args.id);
+    // The SDK expects a meta object. Returning meta:null causes its router
+    // to throw while reading cacheMaxAge, so use a safe fallback card when
+    // the upstream MX page cannot be parsed or has no episode data.
+    if (result && result.meta && typeof result.meta === 'object') return result;
   } catch (error) {
     console.error('MX Player series metadata failed:', error.message);
-    return { meta: null };
   }
+  return {
+    meta: {
+      id: args.id,
+      type: 'series',
+      name: 'MX Player Series',
+      videos: []
+    }
+  };
 });
 
 builder.defineStreamHandler(async (args) => {
