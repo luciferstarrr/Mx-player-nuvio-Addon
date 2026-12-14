@@ -2,7 +2,7 @@
 
 module.exports = {
   id: 'community.mxplayer.nuvio',
-  version: '0.2.0',
+  version: '0.2.1',
   name: 'MX Player Free',
   description: 'Independent addon searching MX Player public web catalogue and resolving non-DRM playback URLs. Not affiliated with MX Player or Amazon.',
   resources: ['catalog', 'stream'],
