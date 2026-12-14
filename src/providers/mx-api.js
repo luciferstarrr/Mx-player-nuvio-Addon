@@ -89,6 +89,25 @@ async function searchCatalog(query, type, skip = 0) {
   return results.slice(skip, skip + 50);
 }
 
+
+async function getHomeCatalog(type, skip = 0) {
+  const tabId = process.env.MXPLAYER_HOME_TAB_ID || '87c3ddc974dcf12294e9412bec44b097';
+  const payload = await request(`/home/tab/${encodeURIComponent(tabId)}`, { pageSize: '50' });
+  const data = payload?.data ?? payload;
+  const sections = Array.isArray(data?.sections) ? data.sections : [];
+  const seen = new Set();
+  const results = [];
+  for (const section of sections) {
+    for (const item of (section?.items || [])) {
+      const meta = normalizeItem(item);
+      if (!meta || meta.type !== type || seen.has(meta.id)) continue;
+      seen.add(meta.id);
+      results.push(meta);
+    }
+  }
+  return results.slice(skip, skip + 50);
+}
+
 function unpackId(raw) {
   const match = /^mxp:(movie|tvshow|episode):([a-f0-9-]+)$/i.exec(String(raw || ''));
   return match ? { mxType: match[1], id: match[2] } : null;
@@ -259,4 +278,4 @@ async function getSeriesMeta(rawId) {
   };
 }
 
-module.exports = { searchCatalog, resolveMxStreams, getSeriesMeta };
+module.exports = { searchCatalog, getHomeCatalog, resolveMxStreams, getSeriesMeta };
