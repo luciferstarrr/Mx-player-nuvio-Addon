@@ -12,6 +12,7 @@ const USER_ID = randomUUID();
 const TIMEOUT_MS = 15000;
 const showPages = new Map();
 const showMetas = new Map();
+const showFirstVideos = new Map();
 const INDIAN_LANGUAGES = new Set(['hindi','tamil','telugu','kannada','malayalam','bengali','marathi','punjabi','gujarati','odia','assamese']);
 
 function belongsToRegion(item, region) {
@@ -86,6 +87,7 @@ function normalizeItem(item) {
   // MX Player's tvshow container is not playable via /detail/video.
   // Link the series card to its API-provided first playable episode instead.
   if (item.type === 'tvshow' && item.webUrl) showPages.set(String(item.id), item.webUrl);
+  if (item.type === 'tvshow' && item.firstVideo?.id) showFirstVideos.set(String(item.id), item.firstVideo);
   const meta = {
     id: item.type === 'tvshow' ? `mxp:tvshow:${item.id}` : `mxp:movie:${item.id}`,
     type: item.type === 'tvshow' ? 'series' : 'movie',
@@ -220,9 +222,19 @@ async function resolveMxStreams(rawId, requestedType) {
     if (seasonId) {
       const episodes = await getSeasonEpisodes(seasonId);
       const firstEpisode = episodes.find(item => item?.id);
-      if (!firstEpisode) return [];
-      contentType = 'episode';
-      contentId = firstEpisode.id;
+      if (firstEpisode) {
+        contentType = 'episode';
+        contentId = firstEpisode.id;
+      }
+    }
+    // MX's public show card often includes firstVideo even when the SEO
+    // resolver does not expose a season dependency. Use only that public ID.
+    if (contentType === 'tvshow') {
+      const firstVideo = showFirstVideos.get(String(parsed.id));
+      if (firstVideo?.id && ['episode', 'movie'].includes(firstVideo.type || 'episode')) {
+        contentType = firstVideo.type || 'episode';
+        contentId = firstVideo.id;
+      }
     }
     if (contentType !== 'episode') return [];
   }
@@ -295,9 +307,31 @@ async function resolveSeo(path) {
 }
 
 async function getSeasonEpisodes(seasonId) {
-  const response = await request('/detail/tab/tvshowepisodes', { type: 'season', id: seasonId, sortOrder: '0' });
-  const payload = response?.data ?? response;
-  return Array.isArray(payload) ? payload : Array.isArray(payload?.items) ? payload.items : [];
+  const episodes = [];
+  const seen = new Set();
+  const cursors = new Set();
+  let next = '';
+  for (let page = 0; page < 100; page++) {
+    const extra = { type: 'season', id: seasonId, sortOrder: '0' };
+    if (next) {
+      for (const [key, value] of new URLSearchParams(next)) extra[key] = value;
+    }
+    const response = await request('/detail/tab/tvshowepisodes', extra);
+    const payload = response?.data ?? response;
+    const items = Array.isArray(payload) ? payload :
+      Array.isArray(payload?.items) ? payload.items :
+      Array.isArray(payload?.episodes) ? payload.episodes : [];
+    for (const item of items) {
+      if (!item?.id || seen.has(String(item.id))) continue;
+      seen.add(String(item.id));
+      episodes.push(item);
+    }
+    const cursor = typeof payload?.next === 'string' ? payload.next : '';
+    if (!cursor || cursors.has(cursor) || items.length === 0) break;
+    cursors.add(cursor);
+    next = cursor;
+  }
+  return episodes;
 }
 
 function getShowEntity(state) {
