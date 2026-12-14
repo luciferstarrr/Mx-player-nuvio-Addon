@@ -133,15 +133,7 @@ async function resolveMxStreams(rawId, requestedType) {
   if (!parsed) return [];
   if (parsed.mxType === 'movie' && requestedType !== 'movie') return [];
   if (['tvshow', 'episode'].includes(parsed.mxType) && requestedType !== 'series') return [];
-  if (parsed.mxType === 'tvshow') {
-    const page = showPages.get(parsed.id);
-    if (!page) return [];
-    const state = await getShowState(page);
-    const first = findFirstEpisode(state);
-    if (!first?.id) return [];
-    parsed.mxType = 'episode';
-    parsed.id = String(first.id);
-  }
+  if (parsed.mxType === 'tvshow') return [];
 
   const detail = await request('/detail/video', {
     type: parsed.mxType,
