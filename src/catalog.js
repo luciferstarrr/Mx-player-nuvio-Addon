@@ -23,8 +23,8 @@ async function getCatalog(args) {
     // MX web client and exposes language + imageInfo metadata. Browse results
     // are merged as a supplement, not trusted as the only catalogue source.
     const [home, browse] = await Promise.all([
-      getHomeCatalog(config.type, 0, config.region),
-      getBrowseCatalog(config.type, 0, config.region).catch(error => {
+      getHomeCatalog(config.type, skip, config.region),
+      getBrowseCatalog(config.type, skip, config.region).catch(error => {
         console.error('MX Player browse supplement failed:', error.message);
         return [];
       })
@@ -36,7 +36,7 @@ async function getCatalog(args) {
       seen.add(item.id);
       metas.push(item);
     }
-    return { metas: metas.slice(skip, skip + 50) };
+    return { metas: metas.slice(0, 50) };
   } catch (error) {
     console.error('MX Player catalogue lookup failed:', error.message);
     return { metas: [] };
