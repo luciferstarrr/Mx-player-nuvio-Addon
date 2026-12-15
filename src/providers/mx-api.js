@@ -51,6 +51,10 @@ function belongsToRegion(item, region) {
     const isIndia = countries.some(value =>
       /^(india|ind|in|bharat)$/i.test(value) || /\bindia\b/.test(value)
     );
+    const isTurkey = countries.some(value =>
+      /^(turkey|türkiye|turkiye|tr)$/i.test(value) || /\b(turkey|türkiye)\b/i.test(value)
+    );
+    if (region === 'turkish') return isTurkey;
     return region === 'indian' ? isIndia : !isIndia;
   }
 
