@@ -7,13 +7,14 @@ const { randomUUID } = require('node:crypto');
 const API = 'https://api.mxplayer.in/v1/web';
 const CDN = 'https://d3sgzbosmwirao.cloudfront.net/';
 const USER_AGENT = process.env.MXPLAYER_USER_AGENT || 'Mozilla/5.0 (Linux; Android 16; SM-S936B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
-const LANGUAGES = process.env.MXPLAYER_CONTENT_LANGUAGES || 'hi,en,mr,pa,bn,ml,kn,gu,te,ta';
+const LANGUAGES = process.env.MXPLAYER_CONTENT_LANGUAGES || 'hi,en,tr';
 const USER_ID = randomUUID();
 const TIMEOUT_MS = 15000;
 const showPages = new Map();
 const showMetas = new Map();
 const showFirstVideos = new Map();
 const INDIAN_LANGUAGES = new Set(['hindi','tamil','telugu','kannada','malayalam','bengali','marathi','punjabi','gujarati','odia','assamese']);
+const TURKISH_LANGUAGES = new Set(['turkish','türkçe','tr']);
 
 function languageValues(value, out = []) {
   if (value == null) return out;
@@ -68,6 +69,10 @@ function belongsToRegion(item, region) {
   const langs = languageFields.flatMap(value => languageValues(value))
     .map(value => value.toLowerCase().trim());
   if (!langs.length) return false;
+
+  if (region === 'turkish') {
+    return langs.some(language => TURKISH_LANGUAGES.has(language.replace(/[_-]/g, ' ')) || /^(tr)(\\b|[-_])/.test(language));
+  }
 
   const indian = langs.some(language => {
     const normalized = language.replace(/[_-]/g, ' ');
