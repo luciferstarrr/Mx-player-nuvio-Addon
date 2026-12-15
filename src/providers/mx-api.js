@@ -59,7 +59,11 @@ function belongsToRegion(item, region) {
     item?.originalLanguage, item?.original_language,
     item?.primaryLanguage, item?.primary_language,
     item?.language, item?.languageName,
-    item?.contentLanguage, item?.content_language
+    item?.contentLanguage, item?.content_language,
+    // Last-resort fallback: some MX catalogue cards expose only their
+    // available language list. Country/original-language fields above always
+    // take precedence so dubbed tracks cannot override known origin metadata.
+    item?.languages
   ];
   const langs = languageFields.flatMap(value => languageValues(value))
     .map(value => value.toLowerCase().trim());
