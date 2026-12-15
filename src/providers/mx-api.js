@@ -134,7 +134,7 @@ function imageFor(item) {
   const value = selected.url;
   if (/^https?:\/\//i.test(value)) return value;
   if (value.startsWith('//')) return 'https:' + value;
-  return 'https://isa-1.mxplay.com/' + value.replace(/^\/+/, '');
+  return 'https://qqcdnpictest.mxplay.com/' + value.replace(/^\/+/, '');
 }
 
 function normalizeItem(item) {
