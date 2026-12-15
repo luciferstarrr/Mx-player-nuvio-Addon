@@ -6,7 +6,7 @@ const { randomUUID } = require('node:crypto');
 // No account/session bypass, DRM circumvention, or media proxying.
 const API = 'https://api.mxplayer.in/v1/web';
 const CDN = 'https://d3sgzbosmwirao.cloudfront.net/';
-const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36';
+const USER_AGENT = process.env.MXPLAYER_USER_AGENT || 'Mozilla/5.0 (Linux; Android 16; SM-S936B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 const LANGUAGES = process.env.MXPLAYER_CONTENT_LANGUAGES || 'hi,en,mr,pa,bn,ml,kn,gu,te,ta';
 const USER_ID = randomUUID();
 const TIMEOUT_MS = 15000;
