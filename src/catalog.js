@@ -3,10 +3,7 @@
 const { searchCatalog, getHomeCatalog, getBrowseCatalog } = require('./providers/mx-api');
 
 const CATALOGS = {
-  'mxplayer-indian-movies': { type: 'movie', region: 'indian' },
-  'mxplayer-international-movies': { type: 'movie', region: 'international' },
-  'mxplayer-indian-series': { type: 'series', region: 'indian' },
-  'mxplayer-international-series': { type: 'series', region: 'international' }
+  'mxplayer-turkish-dramas': { type: 'series', region: 'turkish' }
 };
 
 async function getCatalog(args) {
