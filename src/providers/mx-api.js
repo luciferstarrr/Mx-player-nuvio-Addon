@@ -33,21 +33,43 @@ function languageValues(value, out = []) {
 
 function belongsToRegion(item, region) {
   if (!region || region === 'all') return true;
-  const raw = [
-    item?.languages, item?.language, item?.languageName,
-    item?.language_pack, item?.languagePack, item?.contentLanguage
+
+  // Prefer production/origin country over audio or subtitle languages.
+  // MX's available-language list can include dubbed tracks and is not a
+  // reliable signal of where a series or movie was produced.
+  const countryFields = [
+    item?.country, item?.countries, item?.countryName, item?.country_name,
+    item?.originCountry, item?.origin_country, item?.countryOfOrigin,
+    item?.productionCountry, item?.productionCountries,
+    item?.production_country, item?.production_countries,
+    item?.contentCountry, item?.countryInfo
   ];
-  const langs = raw.flatMap(value => languageValues(value))
+  const countries = countryFields.flatMap(value => languageValues(value))
     .map(value => value.toLowerCase().trim());
+  if (countries.length) {
+    const isIndia = countries.some(value =>
+      /^(india|ind|in|bharat)$/i.test(value) || /\bindia\b/.test(value)
+    );
+    return region === 'indian' ? isIndia : !isIndia;
+  }
+
+  // Fall back only to primary/original content-language fields. Do not use
+  // "languages"/language packs, which may describe dubbing and subtitles.
+  const languageFields = [
+    item?.originalLanguage, item?.original_language,
+    item?.primaryLanguage, item?.primary_language,
+    item?.language, item?.languageName,
+    item?.contentLanguage, item?.content_language
+  ];
+  const langs = languageFields.flatMap(value => languageValues(value))
+    .map(value => value.toLowerCase().trim());
+  if (!langs.length) return false;
+
   const indian = langs.some(language => {
     const normalized = language.replace(/[_-]/g, ' ');
     return INDIAN_LANGUAGES.has(normalized) ||
-      /^(hi|ta|te|kn|ml|bn|mr|pa|gu|or|as)(\b|[-_])/.test(language);
+      /^(hi|ta|te|kn|ml|bn|mr|pa|gu|or|as)(\\b|[-_])/.test(language);
   });
-  // Never guess that a card is Indian when MX omits language metadata.
-  // Unknown-language cards are excluded from both regional feeds so
-  // international titles cannot leak into the Indian catalogue.
-  if (!langs.length) return false;
   return region === 'indian' ? indian : !indian;
 }
 
@@ -165,27 +187,25 @@ async function getBrowseCatalog(type, skip = 0, region = 'all') {
   const seen = new Set();
   // MX's browse endpoint is separate from its homepage tab feed.
   // Fetch pages independently so a short homepage section cannot cap the catalogue.
-  for (let page = 0; page < 30 && results.length < skip + 50; page++) {
+  for (let page = 1; page <= 100 && results.length < skip + 50; page++) {
     const response = await request('/detail/browseItem', {
       pageSize: '20',
       isCustomized: 'true',
       pageNum: String(page),
-      type: '2'
+      type: type === 'movie' ? '1' : '2'
     });
     const payload = response?.data ?? response;
     const items = Array.isArray(payload) ? payload :
       Array.isArray(payload?.items) ? payload.items :
       Array.isArray(payload?.data) ? payload.data : [];
     if (!items.length) break;
-    let added = 0;
     for (const item of items) {
       const meta = normalizeItem(item);
       if (!meta || meta.type !== type || !belongsToRegion(item, region) || seen.has(meta.id)) continue;
       seen.add(meta.id);
       results.push(meta);
-      added++;
     }
-    if (items.length < 20 || added === 0 && page > 0) break;
+    if (items.length < 20) break;
   }
   return results.slice(skip, skip + 50);
 }
