@@ -22,7 +22,7 @@ function languageValues(value, out = []) {
     return out;
   }
   if (typeof value === 'object') {
-    for (const key of ['name', 'language', 'languageName', 'code', 'title', 'value']) {
+    for (const key of ['name', 'language', 'languageName', 'countryName', 'country', 'code', 'isoCode', 'alpha2', 'alpha3', 'title', 'value']) {
       if (value[key] != null && typeof value[key] !== 'object') out.push(String(value[key]));
     }
     return out;
@@ -68,7 +68,7 @@ function belongsToRegion(item, region) {
   const indian = langs.some(language => {
     const normalized = language.replace(/[_-]/g, ' ');
     return INDIAN_LANGUAGES.has(normalized) ||
-      /^(hi|ta|te|kn|ml|bn|mr|pa|gu|or|as)(\\b|[-_])/.test(language);
+      /^(hi|ta|te|kn|ml|bn|mr|pa|gu|or|as)(\b|[-_])/.test(language);
   });
   return region === 'indian' ? indian : !indian;
 }
