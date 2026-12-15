@@ -84,12 +84,30 @@ async function request(path, extra = {}, method = 'GET', body) {
 function imageFor(item) {
   if (!item || typeof item !== 'object') return undefined;
 
+  // MX's imageInfo is an array of { type, url, width, height } objects.
+  // Prefer the landscape artwork used by MX's own API clients, then fall
+  // back to the first available image. titleContentImageInfo is a fallback.
+  const imageGroups = [
+    item.imageInfo,
+    item.titleContentImageInfo,
+    item.images,
+    item.poster,
+    item.image,
+    item.thumbnail,
+    item.posterUrl,
+    item.imageUrl,
+    item.thumbnailUrl,
+    item.cover,
+    item.coverImage,
+    item.portrait,
+    item.landscape
+  ];
+
   const candidates = [];
   const add = (value, hint = '') => {
     if (!value) return;
     if (typeof value === 'string') {
-      const v = value.trim();
-      if (v) candidates.push({ url: v, type: hint });
+      candidates.push({ url: value.trim(), type: hint });
       return;
     }
     if (Array.isArray(value)) {
@@ -107,18 +125,13 @@ function imageFor(item) {
     }
   };
 
-  for (const key of [
-    'imageInfo', 'titleContentImageInfo', 'images', 'poster', 'image',
-    'thumbnail', 'posterUrl', 'imageUrl', 'thumbnailUrl', 'cover',
-    'coverImage', 'portrait', 'landscape'
-  ]) add(item[key], key);
-
-  const selected = candidates.find(x => /portrait|poster|vertical|cover/i.test(String(x.type))) ||
-    candidates.find(x => /landscape|horizontal/i.test(String(x.type))) ||
+  for (const group of imageGroups) add(group);
+  const selected = candidates.find(x => /landscape|horizontal/i.test(String(x.type))) ||
+    candidates.find(x => /portrait|poster|vertical|cover/i.test(String(x.type))) ||
     candidates[0];
   if (!selected?.url) return undefined;
 
-  let value = selected.url;
+  const value = selected.url;
   if (/^https?:\/\//i.test(value)) return value;
   if (value.startsWith('//')) return 'https:' + value;
   return 'https://isa-1.mxplay.com/' + value.replace(/^\/+/, '');
